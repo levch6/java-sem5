@@ -14,6 +14,7 @@
 | 1 | Data-Oriented Programming: records, sealed types, pattern matching | [`lab1`](lab1/README.md) | `ua.kpi.comsys.dop` |
 | 2 | Gradle, Version Catalog, Java Collections Framework | [`lab2`](lab2/README.md) | `ua.kpi.comsys.collections` |
 | 3 | Нескінченні потоки, Optional, Stream Gatherers | [`lab3`](lab3/README.md) | `ua.kpi.comsys.streams` |
+| 4 | Віртуальні потоки та порівняння продуктивності | [`lab4`](lab4/README.md) | `ua.kpi.comsys.vthreads` |
 
 ## Короткий опис робіт
 
@@ -30,6 +31,11 @@ expression з record patterns та Text Blocks.
 Клас `SecurityLogAnalyzer` працює з нескінченними потоками логів: пошук першої критичної події,
 збір подій до дедлайну та виявлення серій подій від однієї IP-адреси за допомогою власного `Gatherer`.
 
+**Лабораторна робота №4. Фінансовий скоринг позичальників.**
+Сервіс `FinancialScoringEngine` паралельно опитує три бюро та виносить рішення щодо кредиту. Має три
+реалізації: `ThreadPoolExecutor`, `CompletableFuture` та Virtual Threads. Клас
+`PerformanceBenchmarkMain` порівнює їх на 10 000 паралельних запитів.
+
 ## Структура репозиторію
 
 ```
@@ -40,6 +46,7 @@ expression з record patterns та Text Blocks.
 ├── lab1/                     # Лабораторна робота №1
 ├── lab2/                     # Лабораторна робота №2
 ├── lab3/                     # Лабораторна робота №3
+├── lab4/                     # Лабораторна робота №4
 ├── settings.gradle.kts
 └── README.md
 ```
@@ -75,6 +82,13 @@ expression з record patterns та Text Blocks.
 ./gradlew :lab1:test
 ./gradlew :lab2:test
 ./gradlew :lab3:test
+./gradlew :lab4:test
+```
+
+Бенчмарк лабораторної роботи №4 (пули по 200 потоків, близько 3 хвилин):
+
+```bash
+./gradlew :lab4:run --args="200"
 ```
 
 Повторний запуск тестів без кешу Gradle:
@@ -87,7 +101,7 @@ expression з record patterns та Text Blocks.
 
 ## Робота в IntelliJ IDEA
 
-Відкрити кореневу папку репозиторію як Gradle-проєкт. IDE автоматично імпортує всі три модулі.
+Відкрити кореневу папку репозиторію як Gradle-проєкт. IDE автоматично імпортує всі чотири модулі.
 Тести можна запускати як з вікна Gradle, так і безпосередньо з тестових класів.
 
 ## Ліцензія
