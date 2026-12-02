@@ -32,6 +32,13 @@ class JavaInteropTest {
     }
 
     @Test
+    void callsExtensionUnderJvmName() {
+        assertEquals(new BigDecimal("49.50"),
+                RepositoryExtensionsKt.findBasePriceOrDefault(repository, 2L, BigDecimal.ONE));
+        assertEquals(BigDecimal.ONE, RepositoryExtensionsKt.findBasePriceOrDefault(repository, 42L, BigDecimal.ONE));
+    }
+
+    @Test
     void usesAllDefaultArguments() {
         PricingSummary summary = optimizer.calculateBatchValueAsync(List.of(1L, 42L)).join();
 

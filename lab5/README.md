@@ -47,23 +47,31 @@ V = N mod 3 = 11 mod 3 = 2
 private val loomDispatcher = Executors.newVirtualThreadPerTaskExecutor().asCoroutineDispatcher()
 
 val prices: List<BigDecimal> = query.productIds()
-    .map { id -> async(loomDispatcher) { repository.findBasePrice(id) ?: defaultPrice } }
+    .map { id -> async(loomDispatcher) { repository.findBasePrice(id, defaultPrice) } }
     .awaitAll()
+```
+
+```kotlin
+@JvmName("findBasePriceOrDefault")
+fun JavaProductRepository.findBasePrice(productId: Long, defaultPrice: BigDecimal): BigDecimal =
+    findBasePrice(productId) ?: defaultPrice
 ```
 
 - `calculateBatchValue` запускає окремий `async` на кожен товар у межах `coroutineScope`, тому всі
   запити до репозиторію виконуються паралельно на віртуальних потоках. Помилка одного запиту
   скасовує решту.
-- `null` від репозиторію замінюється на `defaultPrice` оператором Елвіса. Явний тип
-  `List<BigDecimal>` гарантує, що без цієї обробки код не скомпілюється:
+- `null` від репозиторію замінюється на `defaultPrice` оператором Елвіса в extension-функції
+  `findBasePrice(productId, defaultPrice)`. Вона повертає не-null `BigDecimal`, тому без цієї обробки
+  код не скомпілюється:
 
   ```
-  e: Initializer type mismatch: expected 'List<BigDecimal>', actual 'List<BigDecimal?>'.
+  e: Return type mismatch: expected 'BigDecimal', actual 'BigDecimal?'.
   ```
 
-  Без явного типу помилки не було б: значення `BigDecimal?` потрапили б у `BigDecimal::add`,
-  а це метод JDK без анотацій nullability, тому `null` пройшов би компіляцію і впав з NPE лише
-  під час виконання.
+  Явний тип `List<BigDecimal>` у сервісі дає ту саму гарантію, якщо значення з репозиторію
+  використовувати напряму. Без нього помилки не було б: значення `BigDecimal?` потрапили б у
+  `BigDecimal::add`, а це метод JDK без анотацій nullability, тому `null` пройшов би компіляцію
+  і впав з NPE лише під час виконання.
 - `ProductCatalogOptimizer` реалізує `AutoCloseable`: `close()` скасовує фонові корутини та закриває
   диспатчер разом з executor віртуальних потоків.
 
@@ -75,6 +83,11 @@ val prices: List<BigDecimal> = query.productIds()
 | той самий метод | `@Throws(IllegalArgumentException::class)` | `throws IllegalArgumentException` у сигнатурі |
 | `companion object { fun create(repository = JavaProductRepository()) }` | `@JvmStatic`, `@JvmOverloads` | `ProductCatalogOptimizer.create(repo)` та `create()` без `.Companion` |
 | `fun JavaProductRepository.storeHeader()` у файлі `RepositoryExtensions.kt` | | `RepositoryExtensionsKt.storeHeader(repo)` |
+| `fun JavaProductRepository.findBasePrice(productId, defaultPrice)` | `@JvmName("findBasePriceOrDefault")` | `RepositoryExtensionsKt.findBasePriceOrDefault(repo, id, price)` |
+
+У Kotlin extension-функція `findBasePrice(id, defaultPrice)` читається як звичайний виклик
+репозиторію. Без `@JvmName` з Java вона мала б вигляд статичного `findBasePrice(repo, id, price)`,
+який легко сплутати з методом самого репозиторію, тому для Java задано окрему назву.
 
 Фасад перевіряє аргументи до запуску корутини, тому некоректний виклик одразу кидає
 `IllegalArgumentException`, а не повертає future з помилкою. Обчислення виконується в
@@ -92,6 +105,7 @@ public final CompletableFuture<PricingSummary> calculateBatchValueAsync(List<Lon
 public final CompletableFuture<PricingSummary> calculateBatchValueAsync(List<Long>, BigDecimal, String) throws IllegalArgumentException;
 public static final ProductCatalogOptimizer create(JavaProductRepository);
 public static final ProductCatalogOptimizer create();
+public static final BigDecimal findBasePriceOrDefault(JavaProductRepository, long, BigDecimal);
 ```
 
 ### HybridApp
@@ -165,8 +179,8 @@ lab5/
 - `ProductCatalogOptimizerTest` (Kotlin) : сума з ціною за замовчуванням, порожній запит,
   паралельність (через `CyclicBarrier`), виконання на віртуальних потоках, передача помилок
   репозиторію, валідація, поведінка після `close()`.
-- `JavaInteropTest` (Java) : виклик Kotlin-коду так, як його бачить Java-клієнт: extension-функція
-  через `RepositoryExtensionsKt`, усі три перевантаження фасаду, `@JvmStatic create()`, синхронний
+- `JavaInteropTest` (Java) : виклик Kotlin-коду так, як його бачить Java-клієнт: extension-функції
+  через `RepositoryExtensionsKt`, зокрема під назвою з `@JvmName`, усі три перевантаження фасаду, `@JvmStatic create()`, синхронний
   `IllegalArgumentException`, запуск `HybridApp`.
 
 ## Запуск
@@ -190,4 +204,4 @@ Java-клієнт:
 Реалізовано мультимовний модуль, у якому Java-шар описує дані та контракти nullability, а Kotlin-шар
 виконує паралельну обробку на корутинах поверх віртуальних потоків. Анотації JSpecify перетворюють
 можливий `null` з Java на nullable-тип Kotlin, тому пропущена обробка виявляється під час компіляції.
-Анотації `@JvmOverloads`, `@JvmStatic` та `@Throws` роблять Kotlin API зручним для виклику з Java.
+Анотації `@JvmOverloads`, `@JvmStatic`, `@JvmName` та `@Throws` роблять Kotlin API зручним для виклику з Java.

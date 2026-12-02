@@ -32,7 +32,7 @@ class ProductCatalogOptimizer(
         requireNonNegative(defaultPrice)
 
         val prices: List<BigDecimal> = query.productIds()
-            .map { id -> async(loomDispatcher) { repository.findBasePrice(id) ?: defaultPrice } }
+            .map { id -> async(loomDispatcher) { repository.findBasePrice(id, defaultPrice) } }
             .awaitAll()
 
         val sum = prices.fold(BigDecimal.ZERO, BigDecimal::add)
