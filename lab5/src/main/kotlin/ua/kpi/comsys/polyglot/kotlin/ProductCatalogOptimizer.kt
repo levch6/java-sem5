@@ -31,7 +31,7 @@ class ProductCatalogOptimizer(
     ): PricingSummary = coroutineScope {
         requireNonNegative(defaultPrice)
 
-        val prices = query.productIds()
+        val prices: List<BigDecimal> = query.productIds()
             .map { id -> async(loomDispatcher) { repository.findBasePrice(id) ?: defaultPrice } }
             .awaitAll()
 
